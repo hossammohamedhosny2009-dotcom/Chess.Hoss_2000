@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Chess.Hoss</title>
+<link rel="icon" href="chess-hoss-logo.jpeg">
+
+<link rel="stylesheet"
+href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+
+<style>
+
+/* 🧠 أساس الصفحة (Responsive fixed) */
+html,body{
+margin:0;
+padding:0;
+min-height:100vh;
+background:#000;
+font-family:Arial;
+color:gold;
+
+/* مهم جدًا */
+display:flex;
+justify-content:center;
+align-items:center;
+overflow:auto;
+}
+
+/* 📦 container */
+.wrapper{
+width:100%;
+max-width:600px;
+text-align:center;
+padding:10px;
+box-sizing:border-box;
+}
+
+/* title */
+h2{
+margin:10px 0;
+font-size:clamp(18px,4vw,26px);
+}
+
+/* 👤 players */
+.players{
+display:flex;
+justify-content:space-between;
+gap:10px;
+width:100%;
+margin:10px 0;
+}
+
+.player{
+flex:1;
+border:1px solid gold;
+padding:8px;
+border-radius:10px;
+background:rgba(0,0,0,0.5);
+font-size:14px;
+}
+
+/* ♟️ board (Responsive FIX) */
+#board{
+width: min(95vw, 520px) !important;
+height: min(95vw, 520px) !important;
+margin:auto;
+
+box-shadow:
+0 0 10px rgba(255,215,0,0.35),
+0 0 25px rgba(255,215,0,0.6),
+0 0 60px rgba(255,215,0,0.4);
+
+border-radius:14px;
+}
+
+/* desktop */
+@media (min-width:1024px){
+#board{
+width:560px !important;
+height:560px !important;
+}
+}
+
+/* 🔴 check highlight */
+.checkKing{
+background:rgba(255,0,0,0.35) !important;
+box-shadow:0 0 18px red inset !important;
+}
+
+/* 🏁 win screen */
+#winScreen{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.92);
+display:none;
+justify-content:center;
+align-items:center;
+flex-direction:column;
+font-size:28px;
+z-index:999;
+color:gold;
+text-align:center;
+}
+
+#winScreen button{
+margin-top:15px;
+padding:10px 20px;
+background:gold;
+border:none;
+border-radius:8px;
+cursor:pointer;
+font-weight:bold;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="winScreen">
+<div id="winText">Winner</div>
+<button onclick="location.reload()">Play Again</button>
+</div>
+
+<div class="wrapper">
+
+<h2>♟️ Chess.Hoss</h2>
+
+<div class="players">
+<div id="p1" class="player">Player 1</div>
+<div id="p2" class="player">Player 2</div>
+</div>
+
+<div id="board"></div>
+
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+
+<script>
+
+let game = new Chess();
+
+/* 🔊 صوت */
+const checkSound = new Audio("https://assets.mixkit.co/active_storage/sfx/296/296-preview.mp3");
+const winSound = new Audio("https://assets.mixkit.co/active_storage/sfx/270/270-preview.mp3");
+
+checkSound.volume = 0.35;
+winSound.volume = 0.7;
+
+let wasCheck = false;
+
+/* 🔇 stop sound */
+function stopSound(s){
+s.pause();
+s.currentTime = 0;
+}
+
+/* ===== board ===== */
+let board = Chessboard('board', {
+draggable:true,
+position:'start',
+pieceTheme:'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
+
+onDragStart:function(){
+if(game.game_over()) return false;
+},
+
+onDrop:function(source,target){
+
+let move = game.move({
+from:source,
+to:target,
+promotion:'q'
+});
+
+if(move === null) return 'snapback';
+
+setTimeout(updateState,50);
+},
+
+onSnapEnd:function(){
+board.position(game.fen());
+}
+});
+
+/* ===== state ===== */
+function updateState(){
+
+clearCheck();
+
+setTimeout(()=>{
+
+if(game.game_over()){
+
+winSound.currentTime = 0;
+winSound.play();
+
+let winner = game.turn() === "w" ? "Black" : "White";
+
+document.getElementById("winText").innerText =
+"🏆 " + winner + " Wins!";
+
+document.getElementById("winScreen").style.display = "flex";
+return;
+}
+
+/* 🔴 CHECK FIX */
+if(game.in_check()){
+
+if(!wasCheck){
+stopSound(checkSound);
+checkSound.currentTime = 0;
+checkSound.play().catch(()=>{});
+wasCheck = true;
+}
+
+highlightKing();
+
+}else{
+
+if(wasCheck){
+stopSound(checkSound);
+}
+
+wasCheck = false;
+clearCheck();
+}
+
+},50);
+}
+
+/* 🔴 king highlight */
+function highlightKing(){
+
+setTimeout(()=>{
+
+clearCheck();
+
+let boardState = game.board();
+
+for(let r=0;r<8;r++){
+for(let c=0;c<8;c++){
+
+let p = boardState[r][c];
+
+if(p && p.type==="k" && p.color===game.turn()){
+
+let sq = String.fromCharCode(97+c)+(8-r);
+
+let el = document.querySelector(`[data-square="${sq}"]`);
+if(el){
+el.classList.add("checkKing");
+}
+}
+}
+}
+
+},80);
+}
+
+/* clear */
+function clearCheck(){
+document.querySelectorAll(".checkKing")
+.forEach(e=>e.classList.remove("checkKing"));
+}
+
+/* players */
+document.getElementById("p1").innerText =
+localStorage.getItem("p1") || "Player 1";
+
+document.getElementById("p2").innerText =
+localStorage.getItem("p2") || "Player 2";
+
+</script>
+
+</body>
+</html>
